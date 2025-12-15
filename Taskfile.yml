@@ -1,0 +1,210 @@
+# https://taskfile.dev
+version: "3"
+
+vars:
+  APP_NAME: auth-server
+  DATABASE_URL: '{{.DATABASE_URL | default "postgres://postgres:password@localhost:5432/auth_server"}}'
+
+env:
+  DATABASE_URL: "{{.DATABASE_URL}}"
+  RUST_LOG: '{{.RUST_LOG | default "info"}}'
+
+tasks:
+  # ============================================================================
+  # Development
+  # ============================================================================
+
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  dev:
+    desc: Start the development server with hot reload
+    cmds:
+      - cargo loco start
+
+  run:
+    desc: Run the server (alias for dev)
+    cmds:
+      - task: dev
+
+  watch:
+    desc: Watch for changes and rebuild
+    cmds:
+      - cargo watch -x check -x 'loco start'
+
+  # ============================================================================
+  # Building
+  # ============================================================================
+
+  build:
+    desc: Build the project in debug mode
+    cmds:
+      - cargo build
+
+  build:release:
+    desc: Build the project in release mode
+    cmds:
+      - cargo build --release
+
+  # ============================================================================
+  # Testing
+  # ============================================================================
+
+  test:
+    desc: Run all unit tests
+    cmds:
+      - cargo test
+
+  test:integration:
+    desc: Run integration tests (requires running server)
+    cmds:
+      - cargo test -- --ignored
+
+  test:all:
+    desc: Run all tests including integration
+    cmds:
+      - cargo test -- --include-ignored
+
+  test:watch:
+    desc: Watch and run tests on changes
+    cmds:
+      - cargo watch -x test
+
+  # ============================================================================
+  # Code Quality
+  # ============================================================================
+
+  check:
+    desc: Check the project for errors
+    cmds:
+      - cargo check
+
+  lint:
+    desc: Run clippy linter
+    cmds:
+      - cargo clippy -- -D warnings
+
+  fmt:
+    desc: Format code with rustfmt
+    cmds:
+      - cargo fmt
+
+  fmt:check:
+    desc: Check code formatting
+    cmds:
+      - cargo fmt -- --check
+
+  quality:
+    desc: Run all quality checks (fmt, clippy, check)
+    cmds:
+      - task: fmt:check
+      - task: lint
+      - task: check
+
+  # ============================================================================
+  # Database
+  # ============================================================================
+
+  db:migrate:
+    desc: Run database migrations
+    cmds:
+      - cargo loco db migrate
+
+  db:reset:
+    desc: Reset the database (drop and recreate)
+    cmds:
+      - cargo loco db reset
+
+  db:seed:
+    desc: Seed the database with initial data
+    cmds:
+      - cargo loco db seed
+
+  db:status:
+    desc: Show migration status
+    cmds:
+      - cargo loco db status
+
+  # ============================================================================
+  # Docker / PostgreSQL
+  # ============================================================================
+
+  docker:up:
+    desc: Start PostgreSQL with Docker Compose
+    cmds:
+      - docker compose up -d
+
+  docker:down:
+    desc: Stop PostgreSQL
+    cmds:
+      - docker compose down
+
+  docker:logs:
+    desc: Show PostgreSQL logs
+    cmds:
+      - docker compose logs -f
+
+  docker:clean:
+    desc: Stop PostgreSQL and remove data
+    cmds:
+      - docker compose down -v
+
+  # ============================================================================
+  # Utilities
+  # ============================================================================
+
+  clean:
+    desc: Clean build artifacts
+    cmds:
+      - cargo clean
+
+  docs:
+    desc: Generate and open documentation
+    cmds:
+      - cargo doc --open
+
+  deps:update:
+    desc: Update dependencies
+    cmds:
+      - cargo update
+
+  deps:outdated:
+    desc: Check for outdated dependencies
+    cmds:
+      - cargo outdated
+
+  # ============================================================================
+  # CI/CD
+  # ============================================================================
+
+  ci:
+    desc: Run full CI pipeline locally
+    cmds:
+      - task: quality
+      - task: test
+      - task: build:release
+
+  # ============================================================================
+  # Setup
+  # ============================================================================
+
+  setup:
+    desc: Initial project setup
+    cmds:
+      - echo "Installing development tools..."
+      - cargo install cargo-watch
+      - cargo install cargo-outdated
+      - echo "Setup complete!"
+
+  setup:db:
+    desc: Setup database (start Docker + migrate)
+    cmds:
+      - task: docker:up
+      - echo "Waiting for database to start..."
+      - cmd: timeout /t 5 /nobreak
+        platforms: [windows]
+      - cmd: sleep 5
+        platforms: [linux, darwin]
+      - task: db:migrate

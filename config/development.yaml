@@ -1,0 +1,23 @@
+# Loco configuration for development environment
+
+server:
+  port: 5150
+  host: 0.0.0.0
+  middlewares:
+    logger:
+      enable: true
+
+database:
+  uri: "postgres://postgres:password@localhost:5432/auth_server"
+  enable_logging: true
+  auto_migrate: true
+  min_connections: 1
+  max_connections: 5
+  connect_timeout: 5000
+  idle_timeout: 10000
+
+logger:
+  enable: true
+  level: info
+  format: compact
+  pretty_backtrace: true
